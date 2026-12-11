@@ -36,6 +36,15 @@ export function isApkDownloadUrl(url: string): boolean {
   return lower.includes('.apk') || lower.includes('/releases') || lower.includes('download');
 }
 
+export function isDirectApkFileUrl(url: string): boolean {
+  const lower = url.toLowerCase();
+  if (/\.apk(?:$|[?#])/i.test(lower)) return true;
+  if (lower.includes('/releases/latest/download/') || lower.includes('/releases/download/')) return true;
+  if (lower.includes('dropbox.com') && (lower.includes('dl=1') || lower.includes('.apk'))) return true;
+  if (lower.includes('drive.google.com/uc') && lower.includes('export=download')) return true;
+  return false;
+}
+
 export function normalizeHttpUrl(raw: string): string | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;
@@ -58,6 +67,16 @@ export function formatBroadcastBodyWithLink(
     ? `🔗 ${cleanLabel}: ${normalizedUrl}`
     : `🔗 ${normalizedUrl}`;
   return cleanBody ? `${cleanBody}\n\n${footer}` : footer;
+}
+
+function appendTextSegment(segments: ParsedNotificationTextSegment[], text: string): void {
+  if (!text) return;
+  const prev = segments[segments.length - 1];
+  if (prev && prev.type === 'text') {
+    prev.value += text;
+  } else {
+    segments.push({ type: 'text', value: text });
+  }
 }
 
 export function parseNotificationContent(
@@ -110,33 +129,60 @@ export function parseNotificationContent(
     while ((match = INLINE_URL_RE.exec(cleanText)) !== null) {
       const start = match.index;
       if (start > lastIndex) {
-        segments.push({ type: 'text', value: cleanText.slice(lastIndex, start) });
+        appendTextSegment(segments, cleanText.slice(lastIndex, start));
       }
       const rawMatched = match[0];
       const { clean, trailing } = stripTrailingPunctuation(rawMatched);
       if (isSafeHttpUrl(clean)) {
-        segments.push({ type: 'link', value: clean, url: clean });
+        const isApk = isApkDownloadUrl(clean);
         if (!seenUrls.has(clean)) {
           seenUrls.add(clean);
           actionLinks.push({
             url: clean,
             label: defaultLabel,
-            isApkLink: isApkDownloadUrl(clean),
+            isApkLink: isApk,
           });
         }
-        if (trailing) {
-          segments.push({ type: 'text', value: trailing });
+        if (isApk) {
+          // Strip trailing ": " or spaces immediately preceding an extracted APK URL so no raw URL clutter remains
+          const prev = segments[segments.length - 1];
+          if (prev && prev.type === 'text') {
+            prev.value = prev.value.replace(/[\s:–—-]+$/, '');
+            if (!prev.value) segments.pop();
+          }
+        } else {
+          segments.push({ type: 'link', value: clean, url: clean });
+          if (trailing) {
+            appendTextSegment(segments, trailing);
+          }
         }
       } else {
-        segments.push({ type: 'text', value: rawMatched });
+        appendTextSegment(segments, rawMatched);
       }
       lastIndex = start + rawMatched.length;
     }
 
     if (lastIndex < cleanText.length) {
-      segments.push({ type: 'text', value: cleanText.slice(lastIndex) });
+      appendTextSegment(segments, cleanText.slice(lastIndex));
+    }
+
+    // Trim trailing/leading blank lines left behind if inline APK URLs were extracted
+    while (segments.length > 0 && segments[segments.length - 1].type === 'text') {
+      const lastSeg = segments[segments.length - 1];
+      lastSeg.value = lastSeg.value.replace(/\s+$/, '');
+      if (!lastSeg.value) {
+        segments.pop();
+      } else {
+        break;
+      }
     }
   }
 
-  return { cleanText, segments, actionLinks };
+  const finalCleanText = segments
+    .map((s) => s.value)
+    .join('')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+
+  return { cleanText: finalCleanText, segments, actionLinks };
 }

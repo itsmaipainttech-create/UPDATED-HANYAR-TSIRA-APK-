@@ -52,8 +52,8 @@ import {
   setPhoneAlertsEnabledPreference,
   syncPhoneNotificationPermission,
 } from '../lib/pushNotifications';
-import { parseNotificationContent } from '../lib/notificationLinks';
-import { formatDuration, formatFileSize, isSafeHttpUrl, supabase } from '../lib/supabase';
+import { isDirectApkFileUrl, parseNotificationContent } from '../lib/notificationLinks';
+import { formatDuration, formatFileSize, isSafeHttpUrl, isSupabaseConfigured, supabase } from '../lib/supabase';
 import { resolveSocialVideoUrl } from '../lib/socialMedia';
 import type {
   AudioItem,
@@ -764,6 +764,10 @@ export function NotificationsPage() {
   const [alertFeedback, setAlertFeedback] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [configuredApkUrl, setConfiguredApkUrl] = useState<string>(() => {
+    const envUrl = (import.meta.env.VITE_ANDROID_APK_URL as string | undefined)?.trim() || '';
+    return envUrl && isSafeHttpUrl(envUrl) ? normalizeMediaUrl(envUrl) : '';
+  });
 
   const canManageBroadcasts = Boolean(
     isAdmin && (adminRoleName === 'super_admin' || hasAdminPermission('broadcasts'))
@@ -773,6 +777,32 @@ export function NotificationsPage() {
     void syncPhoneNotificationPermission().then((perm) => {
       setAlertsOn(perm === 'granted' && isPhoneAlertsEnabled());
     });
+  }, []);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+    let active = true;
+    void supabase
+      .from('application_settings')
+      .select('value')
+      .eq('key', 'platform_identity')
+      .maybeSingle()
+      .then(
+        ({ data }) => {
+          if (!active || !data?.value || typeof data.value !== 'object') return;
+          const val = data.value as Partial<PlatformIdentitySettings>;
+          const rawUrl = (val.android_apk_url || '').trim();
+          if (rawUrl && isSafeHttpUrl(rawUrl)) {
+            setConfiguredApkUrl(normalizeMediaUrl(rawUrl));
+          }
+        },
+        () => {
+          // ignore network errors
+        }
+      );
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -876,6 +906,12 @@ export function NotificationsPage() {
 
   const defaultOpenLinkText =
     lang === 'ha' ? 'Bude Link' : lang === 'ar' ? 'فتح الرابط' : 'Open Link';
+  const defaultApkDownloadText =
+    lang === 'ha'
+      ? 'Sauke Sabon App'
+      : lang === 'ar'
+        ? 'تنزيل التطبيق مباشرة'
+        : 'Download App';
 
   return (
     <div className="max-w-3xl space-y-4">
@@ -957,6 +993,50 @@ export function NotificationsPage() {
         <div className="space-y-2.5">
           {items.map((n) => {
             const parsed = parseNotificationContent(n.body, defaultOpenLinkText);
+            const seenNormalizedUrls = new Set<string>();
+            const resolvedActionLinks = parsed.actionLinks
+              .map((lnk) => {
+                const normalizedUrl = normalizeMediaUrl(lnk.url);
+                const directApk = isDirectApkFileUrl(normalizedUrl);
+                const isApk = lnk.isApkLink || directApk;
+                const isGenericLabel =
+                  !lnk.label ||
+                  lnk.label === 'Open Link' ||
+                  lnk.label === 'Bude Link' ||
+                  lnk.label === 'فتح الرابط';
+                return {
+                  url: normalizedUrl,
+                  label: isApk && isGenericLabel ? defaultApkDownloadText : lnk.label,
+                  isApkLink: isApk,
+                  isDirectFile: directApk,
+                };
+              })
+              .filter((lnk) => {
+                if (seenNormalizedUrls.has(lnk.url)) return false;
+                seenNormalizedUrls.add(lnk.url);
+                return true;
+              });
+
+            const mentionsAppUpdate =
+              n.entity_type === 'broadcast' &&
+              /(update|sabunta|sabon|apk|manhajar|version|download|app)/i.test(
+                `${n.title} ${n.body || ''}`
+              );
+            if (
+              configuredApkUrl &&
+              isSafeHttpUrl(configuredApkUrl) &&
+              mentionsAppUpdate &&
+              !resolvedActionLinks.some((l) => l.isApkLink) &&
+              !seenNormalizedUrls.has(configuredApkUrl)
+            ) {
+              resolvedActionLinks.unshift({
+                url: configuredApkUrl,
+                label: defaultApkDownloadText,
+                isApkLink: true,
+                isDirectFile: isDirectApkFileUrl(configuredApkUrl),
+              });
+            }
+
             const isBroadcastAdmin =
               canManageBroadcasts && n.entity_type === 'broadcast' && Boolean(n.entity_id);
             const isConfirming = confirmDeleteId === n.id;
@@ -1067,14 +1147,15 @@ export function NotificationsPage() {
                   </p>
                 )}
 
-                {parsed.actionLinks.length > 0 && (
+                {resolvedActionLinks.length > 0 && (
                   <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                    {parsed.actionLinks.map((lnk) => (
+                    {resolvedActionLinks.map((lnk) => (
                       <a
                         key={`${n.id}-${lnk.url}`}
                         href={lnk.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                        download={lnk.isDirectFile ? 'Hanyar-Tsira.apk' : undefined}
+                        target={lnk.isDirectFile ? undefined : '_blank'}
+                        rel={lnk.isDirectFile ? undefined : 'noopener noreferrer'}
                         onClick={(e) => {
                           e.stopPropagation();
                           void markAsRead(n);

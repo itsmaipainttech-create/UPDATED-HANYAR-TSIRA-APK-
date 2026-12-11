@@ -49,9 +49,12 @@ import {
 import { CURRENT_APP_VERSION } from '../lib/appVersion';
 import {
   formatBroadcastBodyWithLink,
+  isApkDownloadUrl,
+  isDirectApkFileUrl,
   normalizeHttpUrl,
   parseNotificationContent,
 } from '../lib/notificationLinks';
+import { normalizeMediaUrl } from '../lib/offlineAudio';
 import { formatCompactCount, isSafeHttpUrl, supabase } from '../lib/supabase';
 import type {
   AdminRole,
@@ -787,14 +790,15 @@ export function AdminPage() {
 
     let normalizedLink: string | null = null;
     if (bcLinkUrl.trim()) {
-      normalizedLink = normalizeHttpUrl(bcLinkUrl);
-      if (!normalizedLink) {
+      const checkedUrl = normalizeHttpUrl(bcLinkUrl);
+      if (!checkedUrl) {
         setBcFeedback({
           type: 'err',
           text: 'Please enter a valid http:// or https:// link URL (for example an APK download link).',
         });
         return;
       }
+      normalizedLink = normalizeMediaUrl(checkedUrl);
     }
 
     const finalBody = formatBroadcastBodyWithLink(bcBody, normalizedLink, bcLinkLabel);
@@ -1913,14 +1917,14 @@ export function AdminPage() {
                   type="url"
                   value={bcLinkUrl}
                   onChange={(e) => setBcLinkUrl(e.target.value)}
-                  placeholder="https://example.com/HanyarTsira-v2.1.apk"
+                  placeholder="https://github.com/.../releases/latest/download/Hanyar-Tsira.apk"
                   className={INPUT_CLS}
                 />
                 <input
                   type="text"
                   value={bcLinkLabel}
                   onChange={(e) => setBcLinkLabel(e.target.value)}
-                  placeholder="Link button text (e.g. Download New APK Update)"
+                  placeholder="Button text (e.g. Sauke Sabon App)"
                   className={INPUT_CLS}
                 />
               </div>
@@ -1980,12 +1984,19 @@ export function AdminPage() {
                 <div className="space-y-3 max-h-[520px] overflow-y-auto pr-1">
                   {broadcastsList.map((b) => {
                     const parsed = parseNotificationContent(b.body_en);
-                    const primaryLink =
+                    const rawPrimary =
                       b.action_url && isSafeHttpUrl(b.action_url)
                         ? b.action_url
                         : parsed.actionLinks[0]?.url || null;
+                    const primaryLink = rawPrimary ? normalizeMediaUrl(rawPrimary) : null;
+                    const isPrimaryApk = primaryLink ? isApkDownloadUrl(primaryLink) : false;
+                    const isPrimaryDirectFile = primaryLink ? isDirectApkFileUrl(primaryLink) : false;
                     const primaryLabel =
-                      parsed.actionLinks[0]?.label || 'Open Link';
+                      parsed.actionLinks[0]?.label && parsed.actionLinks[0].label !== 'Open Link'
+                        ? parsed.actionLinks[0].label
+                        : isPrimaryApk
+                          ? 'Sauke Sabon App'
+                          : 'Open Link';
                     const isConfirming = confirmDeleteBroadcastId === b.id;
                     const isDeleting = deletingBroadcastId === b.id;
 
@@ -2046,11 +2057,16 @@ export function AdminPage() {
                         {primaryLink && (
                           <a
                             href={primaryLink}
-                            target="_blank"
-                            rel="noopener noreferrer"
+                            download={isPrimaryDirectFile ? 'Hanyar-Tsira.apk' : undefined}
+                            target={isPrimaryDirectFile ? undefined : '_blank'}
+                            rel={isPrimaryDirectFile ? undefined : 'noopener noreferrer'}
                             className="inline-flex items-center gap-1.5 rounded-lg bg-[#EFF6FF] dark:bg-[#171717] border border-[#BFDBFE] dark:border-[#333333] px-3 py-1.5 text-xs font-bold text-[#2563EB] dark:text-[#FFA500] hover:opacity-90 break-all"
                           >
-                            <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                            {isPrimaryApk ? (
+                              <Download className="h-3.5 w-3.5 shrink-0" />
+                            ) : (
+                              <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                            )}
                             <span>{primaryLabel}</span>
                           </a>
                         )}
