@@ -1,0 +1,58 @@
+name: Generate Play Store Signing Key
+
+on:
+  workflow_dispatch:
+    inputs:
+      keystore_password:
+        description: 'Choose a strong password (min 6 chars) and SAVE IT SAFELY'
+        required: true
+        type: string
+      key_alias:
+        description: 'Key alias name (e.g. hanyartsira)'
+        required: true
+        default: 'hanyartsira'
+        type: string
+      organization:
+        description: 'Your name or organization (e.g. Hanyar Tsira)'
+        required: true
+        default: 'Hanyar Tsira'
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  generate-key:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Generate Upload Keystore (.jks)
+        env:
+          PASS: ${{ github.event.inputs.keystore_password }}
+          ALIAS: ${{ github.event.inputs.key_alias }}
+          ORG: ${{ github.event.inputs.organization }}
+        run: |
+          if [ ${#PASS} -lt 6 ]; then
+            echo "::error::Password must be at least 6 characters."
+            exit 1
+          fi
+          mkdir -p keystore-output
+          keytool -genkeypair -v \
+            -keystore keystore-output/upload-keystore.jks \
+            -alias "$ALIAS" \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass "$PASS" -keypass "$PASS" \
+            -dname "CN=${ORG}, OU=Mobile, O=${ORG}, L=Kano, ST=Kano, C=NG"
+          base64 -w 0 keystore-output/upload-keystore.jks > keystore-output/ANDROID_KEYSTORE_BASE64.txt
+
+      - name: Upload Keystore Package (Delete after downloading!)
+        uses: actions/upload-artifact@v4
+        with:
+          name: hanyar-tsira-upload-keystore
+          path: keystore-output/
+          retention-days: 1

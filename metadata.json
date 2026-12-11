@@ -1,0 +1,6 @@
+{
+  "name": "Hanyar Tsira",
+  "description": "Hanyar Tsira — Guidance for a Better Life. Islamic Da'awah Media Library and Short-Video Social Platform.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

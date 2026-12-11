@@ -1,0 +1,527 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+  --ht-canvas: #F8FAFC;
+  --ht-surface: #FFFFFF;
+  --ht-surface-soft: #EFF6FF;
+  --ht-border: #DBEAFE;
+  --ht-text: #0F172A;
+  --ht-muted: #475569;
+  --ht-accent: #2563EB;
+  --ht-accent-hover: #1D4ED8;
+  --ht-accent-fg: #FFFFFF;
+}
+
+.dark {
+  color-scheme: dark;
+  --ht-canvas: #0B0B0B;
+  --ht-surface: #171717;
+  --ht-surface-soft: #141414;
+  --ht-border: #333333;
+  --ht-text: #FFFFFF;
+  --ht-muted: #BDBDBD;
+  --ht-accent: #FFA500;
+  --ht-accent-hover: #F28C00;
+  --ht-accent-fg: #0B0B0B;
+}
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    max-width: 100%;
+    overflow-x: clip;
+    font-family: "DM Sans", "Noto Sans Arabic", system-ui, -apple-system, sans-serif;
+    background-color: var(--ht-canvas);
+    color: var(--ht-text);
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: "Plus Jakarta Sans", "Noto Sans Arabic", system-ui, -apple-system, sans-serif;
+  }
+
+  input,
+  select,
+  textarea {
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+
+  button,
+  a,
+  select,
+  summary {
+    touch-action: manipulation;
+  }
+
+  @media (max-width: 767px) {
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+    select,
+    textarea {
+      font-size: 16px;
+    }
+  }
+}
+
+@layer utilities {
+  .no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@keyframes htSpinSlow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes htEqBar {
+  0%, 100% {
+    transform: scaleY(0.28);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes htPageEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes htSheetUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 24px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes htDrawerIn {
+  from {
+    opacity: 0.4;
+    transform: translate3d(-100%, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes htDrawerInRtl {
+  from {
+    opacity: 0.4;
+    transform: translate3d(100%, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes htModalIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes htFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes htRippleOut {
+  from {
+    opacity: 0.65;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.26);
+  }
+}
+
+@keyframes htPop {
+  0% {
+    transform: scale(0.92);
+  }
+  55% {
+    transform: scale(1.04);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes htStaggerIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes htHeartBurst {
+  0% {
+    opacity: 0;
+    transform: scale(0.35) translate3d(0, 8px, 0);
+  }
+  28% {
+    opacity: 1;
+    transform: scale(1.22) translate3d(0, -4px, 0);
+  }
+  55% {
+    opacity: 0.95;
+    transform: scale(1) translate3d(0, -10px, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.12) translate3d(0, -34px, 0);
+  }
+}
+
+@keyframes htGlideSwayA {
+  0%, 100% {
+    transform: translate3d(-4px, 0, 0);
+  }
+  50% {
+    transform: translate3d(5px, -3px, 0);
+  }
+}
+
+@keyframes htGlideSwayB {
+  0%, 100% {
+    transform: translate3d(5px, -2px, 0);
+  }
+  50% {
+    transform: translate3d(-4px, 2px, 0);
+  }
+}
+
+@keyframes htCalSlideNext {
+  from {
+    opacity: 0;
+    transform: translate3d(18px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes htCalSlidePrev {
+  from {
+    opacity: 0;
+    transform: translate3d(-18px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.ht-spin-slow {
+  animation: htSpinSlow 24s linear infinite;
+}
+
+.ht-page-enter {
+  animation: htPageEnter 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.ht-sheet-up {
+  animation: htSheetUp 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.ht-drawer-in {
+  animation: htDrawerIn 230ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+[dir="rtl"] .ht-drawer-in {
+  animation: htDrawerInRtl 230ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.ht-modal-in {
+  animation: htModalIn 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.ht-fade-in {
+  animation: htFadeIn 180ms ease-out both;
+}
+
+.ht-ripple-out {
+  animation: htRippleOut 460ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.ht-pop {
+  animation: htPop 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.ht-heart-burst {
+  animation: htHeartBurst 650ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.ht-glide-sway-a {
+  animation: htGlideSwayA 4.6s ease-in-out infinite;
+  will-change: transform;
+}
+
+.ht-glide-sway-b {
+  animation: htGlideSwayB 5.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+.ht-glide-sway-a:hover,
+.ht-glide-sway-a:focus-within,
+.ht-glide-sway-a:active,
+.ht-glide-sway-b:hover,
+.ht-glide-sway-b:focus-within,
+.ht-glide-sway-b:active {
+  animation-play-state: paused;
+}
+
+.ht-cal-slide-next {
+  animation: htCalSlideNext 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.ht-cal-slide-prev {
+  animation: htCalSlidePrev 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.ht-stagger-1 {
+  animation: htStaggerIn 260ms cubic-bezier(0.16, 1, 0.3, 1) 20ms both;
+}
+.ht-stagger-2 {
+  animation: htStaggerIn 260ms cubic-bezier(0.16, 1, 0.3, 1) 55ms both;
+}
+.ht-stagger-3 {
+  animation: htStaggerIn 260ms cubic-bezier(0.16, 1, 0.3, 1) 90ms both;
+}
+.ht-stagger-4 {
+  animation: htStaggerIn 260ms cubic-bezier(0.16, 1, 0.3, 1) 125ms both;
+}
+.ht-stagger-5 {
+  animation: htStaggerIn 260ms cubic-bezier(0.16, 1, 0.3, 1) 160ms both;
+}
+.ht-stagger-6 {
+  animation: htStaggerIn 260ms cubic-bezier(0.16, 1, 0.3, 1) 195ms both;
+}
+
+.ht-ring-progress {
+  transition: stroke-dashoffset 480ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ht-fab-btn {
+  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ht-fab-btn:active {
+  transform: scale(0.9);
+}
+
+.ht-card-interactive {
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), border-color 180ms ease;
+}
+
+@media (hover: hover) {
+  .ht-card-interactive:hover {
+    transform: translate3d(0, -2px, 0);
+  }
+}
+
+.ht-card-interactive:active {
+  transform: scale(0.985);
+}
+
+.ht-eq-bar-1 {
+  animation: htEqBar 0.85s ease-in-out infinite;
+  transform-origin: bottom;
+}
+
+.ht-eq-bar-2 {
+  animation: htEqBar 0.65s ease-in-out 0.18s infinite;
+  transform-origin: bottom;
+}
+
+.ht-eq-bar-3 {
+  animation: htEqBar 0.95s ease-in-out 0.34s infinite;
+  transform-origin: bottom;
+}
+
+.ht-eq-bar-4 {
+  animation: htEqBar 0.72s ease-in-out 0.12s infinite;
+  transform-origin: bottom;
+}
+
+@keyframes htCalligraphyReveal {
+  0% {
+    clip-path: inset(-15% -6% -15% 102%);
+    opacity: 0.2;
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    clip-path: inset(-15% -6% -15% -6%);
+    opacity: 1;
+  }
+}
+
+@keyframes htPenNibSweep {
+  0% {
+    opacity: 0;
+    transform: translate3d(44%, 0, 0) scale(0.8) rotate(-18deg);
+  }
+  10% {
+    opacity: 1;
+    transform: translate3d(38%, -6px, 0) scale(1) rotate(-12deg);
+  }
+  35% {
+    transform: translate3d(14%, 5px, 0) scale(1.04) rotate(-20deg);
+  }
+  65% {
+    transform: translate3d(-16%, -5px, 0) scale(1) rotate(-10deg);
+  }
+  90% {
+    opacity: 1;
+    transform: translate3d(-44%, 3px, 0) scale(0.95) rotate(-16deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-50%, 0, 0) scale(0.7) rotate(-18deg);
+  }
+}
+
+@keyframes htInkStrokeDraw {
+  from {
+    stroke-dashoffset: 480;
+    opacity: 0.3;
+  }
+  to {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+@keyframes htHaloExpand {
+  from {
+    opacity: 0;
+    transform: scale(0.84);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes htHeadUpDrop {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -110%, 0) scale(0.96);
+  }
+  70% {
+    opacity: 1;
+    transform: translate3d(0, 4px, 0) scale(1.01);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.ht-calligraphy-reveal {
+  animation: htCalligraphyReveal 1.65s cubic-bezier(0.22, 1, 0.36, 1) 180ms both;
+}
+
+.ht-pen-nib-sweep {
+  animation: htPenNibSweep 1.65s cubic-bezier(0.22, 1, 0.36, 1) 180ms both;
+}
+
+.ht-ink-stroke-draw {
+  stroke-dasharray: 480;
+  animation: htInkStrokeDraw 1.7s cubic-bezier(0.22, 1, 0.36, 1) 100ms both;
+}
+
+.ht-halo-expand {
+  animation: htHaloExpand 680ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.ht-headup-drop {
+  animation: htHeadUpDrop 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.ht-font-calligraphy {
+  font-family: "Aref Ruqaa", "Amiri", "Noto Sans Arabic", serif;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ht-spin-slow,
+  .ht-page-enter,
+  .ht-sheet-up,
+  .ht-drawer-in,
+  .ht-modal-in,
+  .ht-fade-in,
+  .ht-ripple-out,
+  .ht-pop,
+  .ht-heart-burst,
+  .ht-glide-sway-a,
+  .ht-glide-sway-b,
+  .ht-cal-slide-next,
+  .ht-cal-slide-prev,
+  .ht-stagger-1,
+  .ht-stagger-2,
+  .ht-stagger-3,
+  .ht-stagger-4,
+  .ht-stagger-5,
+  .ht-stagger-6,
+  .ht-eq-bar-1,
+  .ht-eq-bar-2,
+  .ht-eq-bar-3,
+  .ht-eq-bar-4,
+  .ht-calligraphy-reveal,
+  .ht-pen-nib-sweep,
+  .ht-ink-stroke-draw,
+  .ht-halo-expand,
+  .ht-headup-drop {
+    animation: none !important;
+  }
+
+  .ht-card-interactive,
+  .ht-ring-progress,
+  .ht-fab-btn {
+    transition: none !important;
+  }
+}

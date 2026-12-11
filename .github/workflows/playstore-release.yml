@@ -1,0 +1,182 @@
+name: Build Hanyar Tsira Play Store AAB
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: 'App version name shown on Play Store (e.g. 1.0.0)'
+        required: true
+        default: '1.0.0'
+        type: string
+      version_code:
+        description: 'Integer version code (must increase for every Play Store upload; leave blank to auto-increment)'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: playstore-aab
+  cancel-in-progress: true
+
+jobs:
+  build-aab:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify signing secrets
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASS" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASS" ]; then
+            echo "::error::Missing Play Store signing secrets! Add ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, and ANDROID_KEY_PASSWORD under GitHub Repo Settings -> Secrets and variables -> Actions. You can generate a keystore using the 'Generate Play Store Signing Key' workflow."
+            exit 1
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Accept Android SDK licenses
+        run: yes | sdkmanager --licenses >/dev/null 2>&1 || true
+
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci --legacy-peer-deps || npm install --legacy-peer-deps
+          else
+            npm install --legacy-peer-deps
+          fi
+
+      - name: Build production web assets
+        env:
+          VITE_BASE_PATH: ./
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY || secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+        run: npm run build
+
+      - name: Add Android project and sync assets
+        run: |
+          if [ ! -d android ]; then
+            npx cap add android
+          fi
+          npx cap sync android
+
+      - name: Configure icons, OAuth deep link, versioning, and release signing
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          INPUT_VERSION_NAME: ${{ github.event.inputs.version_name }}
+          INPUT_VERSION_CODE: ${{ github.event.inputs.version_code }}
+          RUN_NUM: ${{ github.run_number }}
+        run: |
+          echo "$KEYSTORE_B64" | base64 --decode > android/app/upload-keystore.jks
+          node << 'EOF'
+          const fs = require("fs");
+          const path = require("path");
+
+          const iconSrc = path.join("public", "pwa-512x512.png");
+          const resDir = path.join("android", "app", "src", "main", "res");
+          if (fs.existsSync(iconSrc) && fs.existsSync(resDir)) {
+            for (const dir of fs.readdirSync(resDir)) {
+              if (dir.startsWith("mipmap-")) {
+                const targetDir = path.join(resDir, dir);
+                for (const name of ["ic_launcher.png", "ic_launcher_round.png", "ic_launcher_foreground.png"]) {
+                  const dest = path.join(targetDir, name);
+                  if (fs.existsSync(dest)) {
+                    fs.copyFileSync(iconSrc, dest);
+                  }
+                }
+              }
+            }
+          }
+
+          const manifestPath = path.join("android", "app", "src", "main", "AndroidManifest.xml");
+          if (fs.existsSync(manifestPath)) {
+            let xml = fs.readFileSync(manifestPath, "utf8");
+            if (!xml.includes("android.permission.POST_NOTIFICATIONS")) {
+              xml = xml.replace(
+                "<application",
+                '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n\n    <application'
+              );
+            }
+            if (!xml.includes("com.hanyartsira.app")) {
+              const intentFilter = [
+                '            <intent-filter>',
+                '                <action android:name="android.intent.action.VIEW" />',
+                '                <category android:name="android.intent.category.DEFAULT" />',
+                '                <category android:name="android.intent.category.BROWSABLE" />',
+                '                <data android:scheme="com.hanyartsira.app" android:host="auth" />',
+                '            </intent-filter>'
+              ].join("\n");
+              xml = xml.replace("</activity>", `${intentFilter}\n        </activity>`);
+            }
+            fs.writeFileSync(manifestPath, xml, "utf8");
+          }
+
+          const buildGradlePath = path.join("android", "app", "build.gradle");
+          const versionName = (process.env.INPUT_VERSION_NAME || "1.0.0").trim();
+          const parsedCode = parseInt(process.env.INPUT_VERSION_CODE || "", 10);
+          const versionCode = Number.isFinite(parsedCode) && parsedCode > 0
+            ? parsedCode
+            : parseInt(process.env.RUN_NUM || "1", 10);
+
+          let gradle = fs.readFileSync(buildGradlePath, "utf8");
+          gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${versionCode}`);
+          gradle = gradle.replace(/versionName\s+"[^"]*"/, `versionName "${versionName}"`);
+
+          const signingBlock = `
+    signingConfigs {
+        release {
+            storeFile file("upload-keystore.jks")
+            storePassword System.getenv("KEYSTORE_PASS")
+            keyAlias System.getenv("KEY_ALIAS")
+            keyPassword System.getenv("KEY_PASS")
+        }
+    }`;
+          if (!gradle.includes("signingConfigs")) {
+            gradle = gradle.replace("buildTypes {", `${signingBlock}\n    buildTypes {`);
+          }
+          gradle = gradle.replace(
+            /buildTypes\s*\{\s*release\s*\{/,
+            "buildTypes {\n        release {\n            signingConfig signingConfigs.release"
+          );
+          fs.writeFileSync(buildGradlePath, gradle, "utf8");
+          EOF
+
+      - name: Build Signed Play Store App Bundle (.aab)
+        env:
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew bundleRelease --no-daemon
+          rm -f app/upload-keystore.jks
+
+      - name: Upload Play Store AAB Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Hanyar-Tsira-PlayStore-AAB
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          retention-days: 30

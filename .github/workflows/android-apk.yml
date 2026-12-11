@@ -1,0 +1,192 @@
+name: Build Hanyar Tsira Android APK
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: true
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Accept Android SDK licenses
+        run: yes | sdkmanager --licenses >/dev/null 2>&1 || true
+
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci --legacy-peer-deps || npm install --legacy-peer-deps
+          else
+            npm install --legacy-peer-deps
+          fi
+
+      - name: Build production web assets
+        env:
+          VITE_BASE_PATH: ./
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY || secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          export VITE_APP_VERSION="$(node -p "require('./package.json').version")"
+          npm run build
+
+      - name: Configure live auto-update URL (when GitHub Pages is active)
+        env:
+          CUSTOM_LIVE_URL: ${{ vars.VITE_LIVE_APP_URL }}
+          REPO_FULL: ${{ github.repository }}
+          REPO_OWNER: ${{ github.repository_owner }}
+        run: |
+          node << 'EOF'
+          const fs = require("fs");
+          const { execFileSync } = require("child_process");
+
+          let liveUrl = (process.env.CUSTOM_LIVE_URL || "").trim();
+          if (!liveUrl && process.env.REPO_FULL && process.env.REPO_OWNER) {
+            const owner = process.env.REPO_OWNER;
+            const repoName = process.env.REPO_FULL.split("/")[1] || "";
+            const candidate =
+              repoName.toLowerCase() === `${owner.toLowerCase()}.github.io`
+                ? `https://${owner}.github.io/`
+                : `https://${owner}.github.io/${repoName}/`;
+            try {
+              execFileSync("curl", ["-fsSLI", "--max-time", "8", candidate], { stdio: "ignore" });
+              liveUrl = candidate;
+            } catch {
+              liveUrl = "";
+            }
+          }
+
+          if (liveUrl && /^https:\/\//i.test(liveUrl)) {
+            const cfg = JSON.parse(fs.readFileSync("capacitor.config.json", "utf8"));
+            const parsed = new URL(liveUrl);
+            const allow = new Set(Array.isArray(cfg.server?.allowNavigation) ? cfg.server.allowNavigation : []);
+            allow.add(parsed.hostname);
+            cfg.server = {
+              ...(cfg.server || {}),
+              url: liveUrl,
+              cleartext: false,
+              allowNavigation: Array.from(allow),
+            };
+            fs.writeFileSync("capacitor.config.json", JSON.stringify(cfg, null, 2) + "\n", "utf8");
+            console.log("APK configured for automatic live updates from:", liveUrl);
+          } else {
+            console.log("GitHub Pages URL not active yet; building APK with bundled offline assets.");
+          }
+          EOF
+
+      - name: Add Android project and sync assets
+        run: |
+          if [ ! -d android ]; then
+            npx cap add android
+          fi
+          npx cap sync android
+
+      - name: Configure app icon, versioning, and OAuth deep link
+        env:
+          RUN_NUM: ${{ github.run_number }}
+        run: |
+          node << 'EOF'
+          const fs = require("fs");
+          const path = require("path");
+
+          const iconSrc = path.join("public", "pwa-512x512.png");
+          const resDir = path.join("android", "app", "src", "main", "res");
+          if (fs.existsSync(iconSrc) && fs.existsSync(resDir)) {
+            for (const dir of fs.readdirSync(resDir)) {
+              if (dir.startsWith("mipmap-")) {
+                const targetDir = path.join(resDir, dir);
+                for (const name of ["ic_launcher.png", "ic_launcher_round.png", "ic_launcher_foreground.png"]) {
+                  const dest = path.join(targetDir, name);
+                  if (fs.existsSync(dest)) {
+                    fs.copyFileSync(iconSrc, dest);
+                  }
+                }
+              }
+            }
+          }
+
+          const manifestPath = path.join("android", "app", "src", "main", "AndroidManifest.xml");
+          if (fs.existsSync(manifestPath)) {
+            let xml = fs.readFileSync(manifestPath, "utf8");
+            if (!xml.includes("android.permission.POST_NOTIFICATIONS")) {
+              xml = xml.replace(
+                "<application",
+                '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n\n    <application'
+              );
+            }
+            if (!xml.includes("com.hanyartsira.app")) {
+              const intentFilter = [
+                '            <intent-filter>',
+                '                <action android:name="android.intent.action.VIEW" />',
+                '                <category android:name="android.intent.category.DEFAULT" />',
+                '                <category android:name="android.intent.category.BROWSABLE" />',
+                '                <data android:scheme="com.hanyartsira.app" android:host="auth" />',
+                '            </intent-filter>'
+              ].join("\n");
+              xml = xml.replace("</activity>", `${intentFilter}\n        </activity>`);
+            }
+            fs.writeFileSync(manifestPath, xml, "utf8");
+          }
+
+          const buildGradlePath = path.join("android", "app", "build.gradle");
+          if (fs.existsSync(buildGradlePath)) {
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            const versionName = (pkg.version || "2.1.0").trim();
+            const versionCode = parseInt(process.env.RUN_NUM || "1", 10) || 1;
+            let gradle = fs.readFileSync(buildGradlePath, "utf8");
+            gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${versionCode}`);
+            gradle = gradle.replace(/versionName\s+"[^"]*"/, `versionName "${versionName}"`);
+            fs.writeFileSync(buildGradlePath, gradle, "utf8");
+          }
+          EOF
+
+      - name: Build Debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Upload Android APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Hanyar-Tsira-Android-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30
+
+      - name: Publish Public APK to GitHub Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk Hanyar-Tsira.apk
+          if gh release view android-latest >/dev/null 2>&1; then
+            gh release upload android-latest Hanyar-Tsira.apk --clobber
+            gh release edit android-latest --latest --notes "Latest Hanyar Tsira Android APK (Build #${GITHUB_RUN_NUMBER}). Tap Hanyar-Tsira.apk below to download and install."
+          else
+            gh release create android-latest Hanyar-Tsira.apk \
+              --title "Hanyar Tsira — Android App (APK)" \
+              --notes "Latest Hanyar Tsira Android APK (Build #${GITHUB_RUN_NUMBER}). Tap Hanyar-Tsira.apk below to download and install." \
+              --latest
+          fi
