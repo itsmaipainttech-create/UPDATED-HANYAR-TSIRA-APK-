@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   Bell,
   Bookmark,
@@ -32,9 +32,11 @@ import {
   X,
 } from 'lucide-react';
 import { POST_AUTH_VIEW_KEY, useAuth } from '../context/AuthContext';
+import { usePlayer } from '../context/PlayerContext';
 import { triggerHaptic } from '../lib/native';
 import { PersistentAudioPlayer } from './MediaPlayers';
 import { PWAInstallButton } from './PWAInstallButton';
+import { SupportBottomBanner } from './SupportBottomBanner';
 
 export type AppRoute =
   | 'home'
@@ -108,8 +110,13 @@ export function Layout({
     unreadNotifications,
   } = useAuth();
 
+  const { currentAudio } = usePlayer();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [quickMenuOpen, setQuickMenuOpen] = useState(false);
+  const [supportBannerVisible, setSupportBannerVisible] = useState(false);
+  const handleSupportBannerVisibility = useCallback((visible: boolean) => {
+    setSupportBannerVisible(visible);
+  }, []);
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState<string | null>(null);
   const [signingIn, setSigningIn] = useState(false);
@@ -756,10 +763,14 @@ export function Layout({
 
   return (
     <div
-      className={`min-h-[100dvh] w-full overflow-x-clip flex flex-col bg-[#F8FAFC] text-[#0F172A] dark:bg-[#0B0B0B] dark:text-[#FFFFFF] lg:pb-0 ${
+      className={`min-h-[100dvh] w-full overflow-x-clip flex flex-col bg-[#F8FAFC] text-[#0F172A] dark:bg-[#0B0B0B] dark:text-[#FFFFFF] ${
         route === 'reels'
-          ? 'pb-[calc(3.75rem+env(safe-area-inset-bottom))]'
-          : 'pb-[calc(4.5rem+env(safe-area-inset-bottom))]'
+          ? 'pb-[calc(3.75rem+env(safe-area-inset-bottom))] lg:pb-0'
+          : supportBannerVisible
+            ? currentAudio
+              ? 'pb-[calc(14.5rem+env(safe-area-inset-bottom))] lg:pb-28'
+              : 'pb-[calc(9.75rem+env(safe-area-inset-bottom))] lg:pb-28'
+            : 'pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0'
       }`}
     >
 
@@ -1401,6 +1412,13 @@ export function Layout({
           </div>
         </div>
       )}
+
+      {/* Non-Intrusive Bottom Voluntary Support Banner */}
+      <SupportBottomBanner
+        route={route}
+        isBlockedByOverlay={drawerOpen || quickMenuOpen || showAuthModal || isPasswordRecovery}
+        onVisibilityChange={handleSupportBannerVisibility}
+      />
 
       {/* Persistent Global Audio Player */}
       <PersistentAudioPlayer onSelectScholar={onSelectScholar} />
