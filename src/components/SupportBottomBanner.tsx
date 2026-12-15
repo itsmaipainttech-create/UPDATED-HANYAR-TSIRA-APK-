@@ -8,7 +8,7 @@ import type { AppRoute } from './Layout';
 const SUPPORT_BANNER_SRC = `${import.meta.env.BASE_URL}assets/aistudio/imresizer-resize-file_000000009a7c8210abcf2aa6a1e9cb44_0bd380a9.png`;
 
 const HAUSA_DONATION_MESSAGE =
-  "IDAN KANA DA SHA'AWAR TAIMAKAWA DOMIN CI GABAN MANHAJAR HANYAR TSIRA, ZA KA IYA TALLAFAMU TA HANYAR BAYAR DA GUDUMMAWA. ALLAH YA SAKA DA ALHERI.";
+  "IDAN KANA DA SHA'AWAR TAIMAKAWA DOMIN CI GABAN MANHAJAR HANYAR TSIRA, KA BADA GUDUMMAWARKA. ALLAH YA SAKA DA ALHERI.";
 
 const ACCOUNT_DETAILS = {
   bank: 'OPAY',
@@ -16,11 +16,62 @@ const ACCOUNT_DETAILS = {
   name: 'USMAN ABUBAKAR MAIFENTI',
 } as const;
 
-const INITIAL_DELAY_MS = 2500;
+const INITIAL_DELAY_MS = 2200;
+const SCENE_DURATION_MS = 4000;
 const DISMISS_COOLDOWN_MS = 180_000;
 const DISMISS_STORAGE_KEY = 'ht_support_banner_cooldown_until_v1';
 
 const EXCLUDED_ROUTES = new Set<AppRoute>(['reels', 'messages', 'admin']);
+
+interface KineticWordSpec {
+  text: string;
+  anim:
+    | 'ht-kinetic-fly-left'
+    | 'ht-kinetic-fly-right'
+    | 'ht-kinetic-launch-depth'
+    | 'ht-kinetic-drop-flip'
+    | 'ht-kinetic-rise-spin'
+    | 'ht-kinetic-gold-impact';
+  gold?: boolean;
+  delayClass: string;
+}
+
+const KINETIC_SCENES: KineticWordSpec[][] = [
+  [
+    { text: 'IDAN', anim: 'ht-kinetic-fly-left', delayClass: '[animation-delay:0ms]' },
+    { text: 'KANA', anim: 'ht-kinetic-drop-flip', delayClass: '[animation-delay:85ms]' },
+    { text: 'DA', anim: 'ht-kinetic-rise-spin', delayClass: '[animation-delay:170ms]' },
+    { text: "SHA'AWAR", anim: 'ht-kinetic-gold-impact', gold: true, delayClass: '[animation-delay:255ms]' },
+    { text: 'TAIMAKAWA', anim: 'ht-kinetic-gold-impact', gold: true, delayClass: '[animation-delay:350ms]' },
+  ],
+  [
+    { text: 'DOMIN', anim: 'ht-kinetic-fly-right', delayClass: '[animation-delay:0ms]' },
+    { text: 'CI', anim: 'ht-kinetic-launch-depth', delayClass: '[animation-delay:80ms]' },
+    { text: 'GABAN', anim: 'ht-kinetic-drop-flip', delayClass: '[animation-delay:160ms]' },
+    { text: 'MANHAJAR', anim: 'ht-kinetic-rise-spin', delayClass: '[animation-delay:245ms]' },
+    { text: 'HANYAR', anim: 'ht-kinetic-gold-impact', gold: true, delayClass: '[animation-delay:330ms]' },
+    { text: 'TSIRA,', anim: 'ht-kinetic-gold-impact', gold: true, delayClass: '[animation-delay:420ms]' },
+  ],
+  [
+    { text: 'KA', anim: 'ht-kinetic-fly-left', delayClass: '[animation-delay:0ms]' },
+    { text: 'BADA', anim: 'ht-kinetic-drop-flip', delayClass: '[animation-delay:75ms]' },
+    { text: 'GUDUMMAWARKA.', anim: 'ht-kinetic-gold-impact', gold: true, delayClass: '[animation-delay:160ms]' },
+    { text: 'ALLAH', anim: 'ht-kinetic-launch-depth', gold: true, delayClass: '[animation-delay:260ms]' },
+    { text: 'YA', anim: 'ht-kinetic-rise-spin', delayClass: '[animation-delay:340ms]' },
+    { text: 'SAKA', anim: 'ht-kinetic-fly-right', delayClass: '[animation-delay:410ms]' },
+    { text: 'DA', anim: 'ht-kinetic-drop-flip', delayClass: '[animation-delay:480ms]' },
+    { text: 'ALHERI.', anim: 'ht-kinetic-gold-impact', gold: true, delayClass: '[animation-delay:560ms]' },
+  ],
+];
+
+const MOTES = [
+  'left-[8%] bottom-[16%] h-1.5 w-1.5 [animation-delay:0ms]',
+  'left-[22%] bottom-[24%] h-1 w-1 [animation-delay:700ms]',
+  'left-[38%] bottom-[12%] h-1.5 w-1.5 [animation-delay:1400ms]',
+  'left-[56%] bottom-[22%] h-1 w-1 [animation-delay:400ms]',
+  'left-[72%] bottom-[14%] h-1.5 w-1.5 [animation-delay:1100ms]',
+  'left-[86%] bottom-[26%] h-1 w-1 [animation-delay:1900ms]',
+];
 
 function getSavedCooldownRemaining(): number {
   try {
@@ -59,7 +110,8 @@ export function SupportBottomBanner({
   const { currentAudio, isFullPlayerOpen } = usePlayer();
 
   const [imageState, setImageState] = useState<'loading' | 'loaded' | 'error'>('loading');
-  const [tickerActive, setTickerActive] = useState(false);
+  const [adActive, setAdActive] = useState(false);
+  const [sceneTick, setSceneTick] = useState(0);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [cooldownMs, setCooldownMs] = useState<number>(() => {
@@ -83,23 +135,32 @@ export function SupportBottomBanner({
     };
   }, []);
 
-  // Start ticker after splash/dismiss cooldown and keep it continuously scrolling
+  // Activate bottom ad after splash/dismiss cooldown
   useEffect(() => {
-    if (imageState !== 'loaded' || tickerActive) return;
-    const waitMs = Math.max(800, cooldownMs);
+    if (imageState !== 'loaded' || adActive) return;
+    const waitMs = Math.max(600, cooldownMs);
     const timer = window.setTimeout(() => {
-      setTickerActive(true);
+      setAdActive(true);
     }, waitMs);
     return () => window.clearTimeout(timer);
-  }, [imageState, tickerActive, cooldownMs]);
+  }, [imageState, adActive, cooldownMs]);
 
   const routeAllowed = !EXCLUDED_ROUTES.has(route);
   const shouldRender =
     imageState === 'loaded' &&
-    tickerActive &&
+    adActive &&
     routeAllowed &&
     !isBlockedByOverlay &&
     !isFullPlayerOpen;
+
+  // Continuous seamless 3D kinetic typography scene loop
+  useEffect(() => {
+    if (!shouldRender) return;
+    const interval = window.setInterval(() => {
+      setSceneTick((prev) => prev + 1);
+    }, SCENE_DURATION_MS);
+    return () => window.clearInterval(interval);
+  }, [shouldRender]);
 
   useEffect(() => {
     onVisibilityChange(shouldRender);
@@ -115,11 +176,13 @@ export function SupportBottomBanner({
     return null;
   }
 
+  const activeSceneWords = KINETIC_SCENES[sceneTick % KINETIC_SCENES.length];
+
   const handleDismiss = (e: React.MouseEvent) => {
     e.stopPropagation();
     void triggerHaptic('light');
     setDetailsOpen(false);
-    setTickerActive(false);
+    setAdActive(false);
     setCooldownMs(DISMISS_COOLDOWN_MS);
     saveDismissCooldown(DISMISS_COOLDOWN_MS);
   };
@@ -172,34 +235,6 @@ export function SupportBottomBanner({
         ? 'نسخ الرقم'
         : 'Copy';
 
-  const renderTrackSegment = (isDuplicate: boolean) => (
-    <div
-      aria-hidden={isDuplicate ? true : undefined}
-      className="flex items-center gap-4 sm:gap-5 pr-5 sm:pr-7 shrink-0"
-    >
-      <img
-        src={SUPPORT_BANNER_SRC}
-        alt={
-          isDuplicate
-            ? ''
-            : 'Hanyar Tsira - Ka Taimaka Mana Don Cigaban App din - OPAY 9133584393 USMAN ABUBAKAR MAIFENTI'
-        }
-        onError={() => setImageState('error')}
-        className="h-[46px] sm:h-[54px] w-auto aspect-[5000/1020] object-contain rounded-lg shrink-0 shadow-xs"
-        draggable={false}
-      />
-
-      <span className="h-1.5 w-1.5 rounded-full bg-[#16A34A] dark:bg-[#FFA500] shrink-0" />
-
-      <span className="inline-flex items-center gap-2 whitespace-nowrap text-xs sm:text-[13px] font-extrabold tracking-wide text-[#0F172A] dark:text-[#FFFFFF]">
-        <HeartHandshake className="h-4 w-4 text-[#16A34A] dark:text-[#FFA500] shrink-0" />
-        <span>{HAUSA_DONATION_MESSAGE}</span>
-      </span>
-
-      <span className="h-1.5 w-1.5 rounded-full bg-[#16A34A] dark:bg-[#FFA500] shrink-0" />
-    </div>
-  );
-
   return (
     <aside
       aria-label={titleText}
@@ -215,11 +250,11 @@ export function SupportBottomBanner({
         }`}
       >
         {detailsOpen && (
-          <div className="ht-sheet-up max-w-[460px] rounded-2xl border border-[#16A34A]/40 dark:border-[#FFA500]/50 bg-[#FFFFFF] dark:bg-[#171717] p-3.5 shadow-lg space-y-2.5">
+          <div className="ht-sheet-up max-w-[460px] rounded-2xl border border-[#16A34A]/50 dark:border-[#FACC15]/50 bg-[#FFFFFF] dark:bg-[#171717] p-3.5 shadow-xl space-y-2.5">
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
-                <span className="h-7 w-7 rounded-lg bg-[#16A34A]/10 dark:bg-[#FFA500]/15 flex items-center justify-center shrink-0">
-                  <HeartHandshake className="h-4 w-4 text-[#16A34A] dark:text-[#FFA500]" />
+                <span className="h-7 w-7 rounded-lg bg-[#16A34A]/15 dark:bg-[#FACC15]/15 flex items-center justify-center shrink-0">
+                  <HeartHandshake className="h-4 w-4 text-[#16A34A] dark:text-[#FACC15]" />
                 </span>
                 <p className="text-xs sm:text-sm font-bold text-[#0F172A] dark:text-[#FFFFFF] truncate">
                   {titleText}
@@ -235,7 +270,7 @@ export function SupportBottomBanner({
               </button>
             </div>
 
-            <p className="text-[11px] sm:text-xs text-[#475569] dark:text-[#BDBDBD] leading-relaxed">
+            <p className="text-[11px] sm:text-xs font-medium text-[#334155] dark:text-[#E5E5E5] leading-relaxed">
               {HAUSA_DONATION_MESSAGE}
             </p>
 
@@ -249,13 +284,13 @@ export function SupportBottomBanner({
               <div className="flex items-center justify-between gap-2 text-xs">
                 <span className="text-[#475569] dark:text-[#BDBDBD]">{accountLabel}:</span>
                 <div className="flex items-center gap-2">
-                  <span className="font-mono font-extrabold text-sm tracking-wide text-[#0F172A] dark:text-[#FFA500]">
+                  <span className="font-mono font-extrabold text-sm tracking-wide text-[#0F172A] dark:text-[#FACC15]">
                     {ACCOUNT_DETAILS.number}
                   </span>
                   <button
                     type="button"
                     onClick={() => void handleCopyAccount()}
-                    className="inline-flex items-center gap-1 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] dark:bg-[#FFA500] dark:hover:bg-[#F28C00] px-2.5 py-1 text-[11px] font-bold text-[#FFFFFF] dark:text-[#0B0B0B] cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded-lg bg-[#16A34A] hover:bg-[#15803D] dark:bg-[#FACC15] dark:hover:bg-[#EAB308] px-2.5 py-1 text-[11px] font-bold text-[#FFFFFF] dark:text-[#0B0B0B] cursor-pointer"
                   >
                     {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
                     <span>{copyLabel}</span>
@@ -270,13 +305,29 @@ export function SupportBottomBanner({
               </div>
             </div>
 
-            <p className="text-center text-[11px] font-semibold text-[#15803D] dark:text-[#FFA500]">
+            <p className="text-center text-[11px] font-semibold text-[#15803D] dark:text-[#FACC15]">
               Allah Ya Sa Wannan Taimako Alheri A Gare Ka
             </p>
           </div>
         )}
 
-        <div className="ht-marquee-wrap relative overflow-hidden rounded-xl border border-[#16A34A]/35 dark:border-[#FFA500]/45 bg-[#FFFFFF]/95 dark:bg-[#141414]/95 backdrop-blur-xs shadow-md">
+        {/* Coordinated 3D Cinematic Kinetic Typography + 3D Animated Banner Stage */}
+        <div className="ht-banner-3d-wrap relative overflow-hidden rounded-2xl border border-[#FACC15]/50 bg-gradient-to-br from-[#022C22] via-[#064E3B] to-[#052E16] shadow-[0_10px_28px_rgba(2,44,34,0.45)]">
+          {/* Subtle Islamic emerald & gold radial spotlight */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_70%_25%,rgba(250,204,21,0.16),transparent_58%)]"
+          />
+
+          {/* Lightweight GPU particle motes */}
+          {MOTES.map((moteCls, idx) => (
+            <span
+              key={idx}
+              aria-hidden="true"
+              className={`ht-mote pointer-events-none absolute rounded-full bg-[#FDE047]/80 shadow-[0_0_6px_rgba(250,204,21,0.8)] ${moteCls}`}
+            />
+          ))}
+
           <button
             type="button"
             onClick={() => {
@@ -285,22 +336,45 @@ export function SupportBottomBanner({
             }}
             aria-expanded={detailsOpen}
             aria-label={titleText}
-            className="block w-full text-start focus:outline-none cursor-pointer"
+            className="relative z-[1] block w-full text-start focus:outline-none cursor-pointer px-2.5 py-2 pr-8 sm:px-3.5 sm:py-2 sm:pr-9"
           >
-            <div dir="ltr" className="relative overflow-hidden py-1.5 pr-7">
-              <div className="ht-marquee-track">
-                {renderTrackSegment(false)}
-                {renderTrackSegment(true)}
+            <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-3.5">
+              {/* 3D Kinetic Typography Stage (Full width on mobile, right stage on sm+) */}
+              <div className="ht-perspective-stage order-1 sm:order-2 relative flex-1 min-w-0 min-h-[38px] sm:min-h-[50px] flex items-center justify-center sm:justify-start overflow-hidden px-1">
+                <div
+                  key={sceneTick}
+                  className="ht-perspective-stage flex flex-wrap items-center justify-center sm:justify-start gap-x-1.5 gap-y-0.5 text-center sm:text-start"
+                >
+                  {activeSceneWords.map((w, idx) => (
+                    <span
+                      key={`${sceneTick}-${idx}-${w.text}`}
+                      className={`ht-kinetic-word ${w.anim} ${w.delayClass} font-display text-[11px] xs:text-xs sm:text-sm font-black tracking-wide leading-tight ${
+                        w.gold ? 'ht-word-gold-3d' : 'ht-word-white-3d'
+                      }`}
+                    >
+                      {w.text}
+                    </span>
+                  ))}
+                </div>
               </div>
 
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-y-0 left-0 w-4 sm:w-6 bg-gradient-to-r from-[#FFFFFF] dark:from-[#141414] to-transparent"
-              />
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-y-0 right-0 w-8 sm:w-10 bg-gradient-to-l from-[#FFFFFF] dark:from-[#141414] to-transparent"
-              />
+              {/* Subtle 3D Animated Exact Donation Banner Image */}
+              <div className="ht-perspective-stage order-2 sm:order-1 w-full max-w-[290px] sm:w-[235px] md:w-[265px] mx-auto sm:mx-0 shrink-0">
+                <div className="ht-banner-3d relative overflow-hidden rounded-lg border border-[#FACC15]/45 shadow-[0_6px_16px_rgba(0,0,0,0.45)]">
+                  <img
+                    src={SUPPORT_BANNER_SRC}
+                    alt="Hanyar Tsira - Ka Taimaka Mana Don Cigaban App din - OPAY 9133584393 USMAN ABUBAKAR MAIFENTI"
+                    onError={() => setImageState('error')}
+                    className="block w-full h-auto aspect-[5000/1020] object-contain"
+                    draggable={false}
+                  />
+                  {/* Coordinated golden sheen reflection */}
+                  <div
+                    aria-hidden="true"
+                    className="ht-gold-sheen pointer-events-none absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-[#FEF08A]/45 to-transparent"
+                  />
+                </div>
+              </div>
             </div>
           </button>
 
@@ -309,7 +383,7 @@ export function SupportBottomBanner({
             onClick={handleDismiss}
             aria-label="Hide support banner"
             title="Hide banner"
-            className="absolute top-1/2 -translate-y-1/2 right-1.5 z-10 h-6 w-6 rounded-full bg-black/65 hover:bg-black/85 text-white flex items-center justify-center transition-colors cursor-pointer"
+            className="absolute top-1.5 right-1.5 z-10 h-6 w-6 rounded-full bg-black/55 hover:bg-black/80 border border-[#FACC15]/40 text-[#FEF08A] flex items-center justify-center transition-colors cursor-pointer"
           >
             <X className="h-3.5 w-3.5" />
           </button>
