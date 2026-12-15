@@ -487,6 +487,28 @@
   font-family: "Aref Ruqaa", "Amiri", "Noto Sans Arabic", serif;
 }
 
+@keyframes htMarqueeRtl {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.ht-marquee-track {
+  display: flex;
+  width: max-content;
+  align-items: center;
+  animation: htMarqueeRtl 28s linear infinite;
+  will-change: transform;
+}
+
+.ht-marquee-wrap:hover .ht-marquee-track,
+.ht-marquee-wrap:focus-within .ht-marquee-track {
+  animation-play-state: paused;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ht-spin-slow,
   .ht-page-enter,
@@ -515,7 +537,8 @@
   .ht-pen-nib-sweep,
   .ht-ink-stroke-draw,
   .ht-halo-expand,
-  .ht-headup-drop {
+  .ht-headup-drop,
+  .ht-marquee-track {
     animation: none !important;
   }
 
