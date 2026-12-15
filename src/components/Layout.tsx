@@ -768,8 +768,8 @@ export function Layout({
           ? 'pb-[calc(3.75rem+env(safe-area-inset-bottom))] lg:pb-0'
           : supportBannerVisible
             ? currentAudio
-              ? 'pb-[calc(16.5rem+env(safe-area-inset-bottom))] sm:pb-[calc(14.5rem+env(safe-area-inset-bottom))] lg:pb-24'
-              : 'pb-[calc(11.75rem+env(safe-area-inset-bottom))] sm:pb-[calc(9.75rem+env(safe-area-inset-bottom))] lg:pb-24'
+              ? 'pb-[calc(14.25rem+env(safe-area-inset-bottom))] lg:pb-24'
+              : 'pb-[calc(9.5rem+env(safe-area-inset-bottom))] lg:pb-24'
             : 'pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0'
       }`}
     >
