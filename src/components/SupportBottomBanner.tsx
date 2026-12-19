@@ -22,55 +22,12 @@ const DISMISS_STORAGE_KEY = 'ht_support_banner_cooldown_until_v1';
 
 const EXCLUDED_ROUTES = new Set<AppRoute>(['reels', 'messages', 'admin']);
 
-interface ScrollingWordSpec {
-  text: string;
-  anim:
-    | 'ht-word-3d-wave'
-    | 'ht-word-3d-spin'
-    | 'ht-word-3d-bounce'
-    | 'ht-word-3d-swing'
-    | 'ht-word-3d-gold-burst';
-  gold?: boolean;
-  delayClass: string;
-}
-
-const SCROLLING_3D_WORDS: ScrollingWordSpec[] = [
-  { text: 'IDAN', anim: 'ht-word-3d-wave', delayClass: '[animation-delay:0ms]' },
-  { text: 'KANA', anim: 'ht-word-3d-spin', delayClass: '[animation-delay:180ms]' },
-  { text: 'DA', anim: 'ht-word-3d-swing', delayClass: '[animation-delay:360ms]' },
-  { text: "SHA'AWAR", anim: 'ht-word-3d-gold-burst', gold: true, delayClass: '[animation-delay:540ms]' },
-  { text: 'TAIMAKAWA', anim: 'ht-word-3d-gold-burst', gold: true, delayClass: '[animation-delay:720ms]' },
-  { text: 'DOMIN', anim: 'ht-word-3d-bounce', delayClass: '[animation-delay:900ms]' },
-  { text: 'CI', anim: 'ht-word-3d-wave', delayClass: '[animation-delay:1080ms]' },
-  { text: 'GABAN', anim: 'ht-word-3d-spin', delayClass: '[animation-delay:1260ms]' },
-  { text: 'MANHAJAR', anim: 'ht-word-3d-swing', delayClass: '[animation-delay:1440ms]' },
-  { text: 'HANYAR', anim: 'ht-word-3d-gold-burst', gold: true, delayClass: '[animation-delay:1620ms]' },
-  { text: 'TSIRA,', anim: 'ht-word-3d-gold-burst', gold: true, delayClass: '[animation-delay:1800ms]' },
-  { text: 'KA', anim: 'ht-word-3d-bounce', delayClass: '[animation-delay:1980ms]' },
-  { text: 'BADA', anim: 'ht-word-3d-wave', delayClass: '[animation-delay:2160ms]' },
-  { text: 'GUDUMMAWARKA.', anim: 'ht-word-3d-gold-burst', gold: true, delayClass: '[animation-delay:2340ms]' },
-  { text: 'ALLAH', anim: 'ht-word-3d-gold-burst', gold: true, delayClass: '[animation-delay:2520ms]' },
-  { text: 'YA', anim: 'ht-word-3d-spin', delayClass: '[animation-delay:2700ms]' },
-  { text: 'SAKA', anim: 'ht-word-3d-swing', delayClass: '[animation-delay:2880ms]' },
-  { text: 'DA', anim: 'ht-word-3d-bounce', delayClass: '[animation-delay:3060ms]' },
-  { text: 'ALHERI.', anim: 'ht-word-3d-gold-burst', gold: true, delayClass: '[animation-delay:3240ms]' },
-];
-
-const MOTES = [
-  'left-[6%] bottom-[16%] h-1.5 w-1.5 [animation-delay:0ms]',
-  'left-[20%] bottom-[26%] h-1 w-1 [animation-delay:650ms]',
-  'left-[36%] bottom-[14%] h-1.5 w-1.5 [animation-delay:1300ms]',
-  'left-[54%] bottom-[24%] h-1 w-1 [animation-delay:450ms]',
-  'left-[70%] bottom-[14%] h-1.5 w-1.5 [animation-delay:1100ms]',
-  'left-[85%] bottom-[26%] h-1 w-1 [animation-delay:1850ms]',
-];
-
 function IslamicStarEmblem() {
   return (
     <svg
       viewBox="0 0 24 24"
       aria-hidden="true"
-      className="ht-star-3d h-4 w-4 shrink-0 text-[#FACC15] drop-shadow-[0_0_6px_rgba(250,204,21,0.75)]"
+      className="ht-star-pulse h-3.5 w-3.5 shrink-0 text-[#FACC15]"
       fill="currentColor"
     >
       <path d="M12 1.5l2.6 5.3 5.9.9-4.2 4.1 1 5.9-5.3-2.8-5.3 2.8 1-5.9-4.2-4.1 5.9-.9L12 1.5z" />
@@ -231,44 +188,38 @@ export function SupportBottomBanner({
   const renderMarqueeSegment = (isDuplicate: boolean) => (
     <div
       aria-hidden={isDuplicate ? true : undefined}
-      className="ht-perspective-stage flex items-center gap-4 sm:gap-6 pr-6 sm:pr-8 shrink-0"
+      className="flex items-center gap-4 sm:gap-5 pr-6 sm:pr-8 shrink-0"
     >
-      {/* 3D Animated Exact Donation Banner Image */}
-      <div className="ht-perspective-stage shrink-0 py-0.5">
-        <div className="ht-banner-3d relative overflow-hidden rounded-lg border border-[#FACC15]/55 shadow-[0_6px_16px_rgba(0,0,0,0.5)]">
-          <img
-            src={SUPPORT_BANNER_SRC}
-            alt={
-              isDuplicate
-                ? ''
-                : 'Hanyar Tsira - Ka Taimaka Mana Don Cigaban App din - OPAY 9133584393 USMAN ABUBAKAR MAIFENTI'
-            }
-            onError={() => setImageState('error')}
-            className="block h-[44px] sm:h-[52px] w-auto aspect-[5000/1020] object-contain"
-            draggable={false}
-          />
-          <div
-            aria-hidden="true"
-            className="ht-gold-sheen pointer-events-none absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-[#FEF08A]/55 to-transparent"
-          />
-        </div>
+      {/* Crisp Unmodified Donation Banner Image */}
+      <div className="ht-banner-frame relative overflow-hidden rounded-lg bg-[#022C22] shrink-0">
+        <img
+          src={SUPPORT_BANNER_SRC}
+          alt={
+            isDuplicate
+              ? ''
+              : 'Hanyar Tsira - Ka Taimaka Mana Don Cigaban App din - OPAY 9133584393 USMAN ABUBAKAR MAIFENTI'
+          }
+          onError={() => setImageState('error')}
+          className="block h-[42px] sm:h-[48px] w-auto aspect-[5000/1020] object-contain"
+          draggable={false}
+        />
+        <div
+          aria-hidden="true"
+          className="ht-gold-sheen pointer-events-none absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-[#FEF08A]/45 to-transparent"
+        />
       </div>
 
       <IslamicStarEmblem />
 
-      {/* 3D Kinetic Words Scrolling Continuously Right-to-Left */}
-      <div className="ht-perspective-stage flex items-center gap-2 sm:gap-2.5 whitespace-nowrap">
-        {SCROLLING_3D_WORDS.map((w, idx) => (
-          <span
-            key={`${isDuplicate ? 'dup' : 'main'}-${idx}`}
-            className={`ht-word-scroll-3d ${w.anim} ${w.delayClass} font-display text-xs sm:text-sm font-black tracking-wide ${
-              w.gold ? 'ht-word-gold-3d' : 'ht-word-white-3d'
-            }`}
-          >
-            {w.text}
-          </span>
-        ))}
-      </div>
+      {/* Clean, Straight, High-Contrast Hausa Donation Text */}
+      <p className="whitespace-nowrap font-display text-[13px] sm:text-sm font-extrabold tracking-[0.03em] leading-none text-[#FFFFFF] [text-shadow:0_1px_2px_rgba(0,0,0,0.65)]">
+        <span>IDAN KANA DA SHA&apos;AWAR TAIMAKAWA DOMIN CI GABAN MANHAJAR </span>
+        <span className="text-[#FDE047]">HANYAR TSIRA</span>
+        <span>, KA BADA </span>
+        <span className="text-[#FDE047]">GUDUMMAWARKA</span>
+        <span>. </span>
+        <span className="text-[#FDE047]">ALLAH YA SAKA DA ALHERI.</span>
+      </p>
 
       <IslamicStarEmblem />
     </div>
@@ -350,23 +301,8 @@ export function SupportBottomBanner({
           </div>
         )}
 
-        {/* Single-Row Continuous Scrolling 3D Marquee Banner */}
-        <div className="ht-banner-3d-wrap relative overflow-hidden rounded-xl border border-[#FACC15]/50 bg-gradient-to-r from-[#022C22] via-[#064E3B] to-[#022C22] shadow-[0_10px_28px_rgba(2,44,34,0.45)]">
-          {/* Dynamic Islamic Emerald-Gold Light Beam */}
-          <div
-            aria-hidden="true"
-            className="ht-stage-beam pointer-events-none absolute inset-y-0 left-0 right-0 bg-[radial-gradient(ellipse_at_center,rgba(250,204,21,0.2),transparent_65%)]"
-          />
-
-          {/* Floating GPU Gold Particles */}
-          {MOTES.map((moteCls, idx) => (
-            <span
-              key={idx}
-              aria-hidden="true"
-              className={`ht-mote pointer-events-none absolute rounded-full bg-[#FDE047]/85 shadow-[0_0_6px_rgba(250,204,21,0.85)] ${moteCls}`}
-            />
-          ))}
-
+        {/* Clean Single-Row Continuous Scrolling Donation Banner */}
+        <div className="ht-banner-clean-wrap relative overflow-hidden rounded-xl border border-[#FACC15]/55 bg-gradient-to-r from-[#022C22] via-[#064E3B] to-[#022C22] shadow-[0_6px_20px_rgba(2,44,34,0.38)]">
           <button
             type="button"
             onClick={() => {
@@ -377,7 +313,7 @@ export function SupportBottomBanner({
             aria-label={titleText}
             className="relative z-[1] block w-full text-start focus:outline-none cursor-pointer"
           >
-            <div dir="ltr" className="ht-perspective-stage relative overflow-hidden py-1.5 pr-8">
+            <div dir="ltr" className="relative overflow-hidden py-1.5 pr-9">
               <div className="ht-marquee-3d-track">
                 {renderMarqueeSegment(false)}
                 {renderMarqueeSegment(true)}
@@ -385,11 +321,11 @@ export function SupportBottomBanner({
 
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-y-0 left-0 w-4 sm:w-6 bg-gradient-to-r from-[#022C22] to-transparent"
+                className="pointer-events-none absolute inset-y-0 left-0 w-5 sm:w-7 bg-gradient-to-r from-[#022C22] to-transparent"
               />
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-y-0 right-0 w-8 sm:w-10 bg-gradient-to-l from-[#022C22] to-transparent"
+                className="pointer-events-none absolute inset-y-0 right-0 w-10 sm:w-12 bg-gradient-to-l from-[#022C22] via-[#022C22]/85 to-transparent"
               />
             </div>
           </button>
@@ -399,7 +335,7 @@ export function SupportBottomBanner({
             onClick={handleDismiss}
             aria-label="Hide support banner"
             title="Hide banner"
-            className="absolute top-1/2 -translate-y-1/2 right-1.5 z-10 h-6 w-6 rounded-full bg-black/55 hover:bg-black/80 border border-[#FACC15]/40 text-[#FEF08A] flex items-center justify-center transition-colors cursor-pointer"
+            className="absolute top-1/2 -translate-y-1/2 right-1.5 z-10 h-6 w-6 rounded-full bg-black/60 hover:bg-black/85 border border-[#FACC15]/45 text-[#FEF08A] flex items-center justify-center transition-colors cursor-pointer"
           >
             <X className="h-3.5 w-3.5" />
           </button>

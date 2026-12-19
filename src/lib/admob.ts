@@ -16,6 +16,10 @@ export const ADMOB_BANNER_AD_UNIT_ID =
 // Matches the height of the mobile bottom tab bar (`h-14` = 56dp)
 export const ADMOB_BOTTOM_MARGIN_DP = 56;
 
+// Temporarily set to true to verify AdMob rendering with Google Test Ads.
+// Set back to false before building the final Play Store release (.aab).
+export const ADMOB_TEST_MODE = true;
+
 let initPromise: Promise<boolean> | null = null;
 let bannerCreated = false;
 
@@ -32,7 +36,7 @@ export async function initializeAdMob(): Promise<boolean> {
   initPromise = (async () => {
     try {
       await AdMob.initialize({
-        initializeForTesting: false,
+        initializeForTesting: ADMOB_TEST_MODE,
       });
       return true;
     } catch {
@@ -95,7 +99,7 @@ export async function showBottomAdMobBanner(marginDp = ADMOB_BOTTOM_MARGIN_DP): 
       adSize: BannerAdSize.ADAPTIVE_BANNER,
       position: BannerAdPosition.BOTTOM_CENTER,
       margin: marginDp,
-      isTesting: false,
+      isTesting: ADMOB_TEST_MODE,
     });
     bannerCreated = true;
     return true;

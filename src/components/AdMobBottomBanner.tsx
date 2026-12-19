@@ -40,6 +40,17 @@ export function AdMobBottomBanner({
 
     let active = true;
     let cleanupListeners: (() => void) | null = null;
+    let retryTimer: number | null = null;
+
+    const scheduleRetry = () => {
+      if (!active || retryTimer !== null) return;
+      retryTimer = window.setTimeout(() => {
+        retryTimer = null;
+        if (active && shouldShowRef.current) {
+          void showBottomAdMobBanner(ADMOB_BOTTOM_MARGIN_DP);
+        }
+      }, 45_000);
+    };
 
     const reportHeight = (height: number) => {
       if (!active) return;
@@ -54,6 +65,10 @@ export function AdMobBottomBanner({
         reportHeight(heightDp);
       },
       onLoaded: () => {
+        if (retryTimer !== null) {
+          window.clearTimeout(retryTimer);
+          retryTimer = null;
+        }
         if (lastHeightRef.current > 0 && shouldShowRef.current) {
           reportHeight(lastHeightRef.current);
         }
@@ -62,6 +77,7 @@ export function AdMobBottomBanner({
         lastHeightRef.current = 0;
         setAdMobHeightCssVar(0);
         if (active) onActiveHeightChange(0);
+        scheduleRetry();
       },
     }).then((cleanup) => {
       if (!active) {
@@ -80,6 +96,7 @@ export function AdMobBottomBanner({
 
     return () => {
       active = false;
+      if (retryTimer !== null) window.clearTimeout(retryTimer);
       window.removeEventListener('online', handleOnline);
       cleanupListeners?.();
       setAdMobHeightCssVar(0);
