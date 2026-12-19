@@ -36,6 +36,7 @@ import { usePlayer } from '../context/PlayerContext';
 import { triggerHaptic } from '../lib/native';
 import { PersistentAudioPlayer } from './MediaPlayers';
 import { PWAInstallButton } from './PWAInstallButton';
+import { AdMobBottomBanner } from './AdMobBottomBanner';
 import { SupportBottomBanner } from './SupportBottomBanner';
 
 export type AppRoute =
@@ -114,8 +115,12 @@ export function Layout({
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [quickMenuOpen, setQuickMenuOpen] = useState(false);
   const [supportBannerVisible, setSupportBannerVisible] = useState(false);
+  const [adMobHeight, setAdMobHeight] = useState(0);
   const handleSupportBannerVisibility = useCallback((visible: boolean) => {
     setSupportBannerVisible(visible);
+  }, []);
+  const handleAdMobHeightChange = useCallback((heightDp: number) => {
+    setAdMobHeight(heightDp);
   }, []);
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState<string | null>(null);
@@ -766,11 +771,15 @@ export function Layout({
       className={`min-h-[100dvh] w-full overflow-x-clip flex flex-col bg-[#F8FAFC] text-[#0F172A] dark:bg-[#0B0B0B] dark:text-[#FFFFFF] ${
         route === 'reels'
           ? 'pb-[calc(3.75rem+env(safe-area-inset-bottom))] lg:pb-0'
-          : supportBannerVisible
+          : adMobHeight > 0
             ? currentAudio
-              ? 'pb-[calc(14.25rem+env(safe-area-inset-bottom))] lg:pb-24'
-              : 'pb-[calc(9.5rem+env(safe-area-inset-bottom))] lg:pb-24'
-            : 'pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0'
+              ? 'pb-[calc(9.5rem+env(safe-area-inset-bottom)+var(--ht-admob-height,0px))] lg:pb-0'
+              : 'pb-[calc(4.75rem+env(safe-area-inset-bottom)+var(--ht-admob-height,0px))] lg:pb-0'
+            : supportBannerVisible
+              ? currentAudio
+                ? 'pb-[calc(14.25rem+env(safe-area-inset-bottom))] lg:pb-24'
+                : 'pb-[calc(9.5rem+env(safe-area-inset-bottom))] lg:pb-24'
+              : 'pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0'
       }`}
     >
 
@@ -1413,10 +1422,19 @@ export function Layout({
         </div>
       )}
 
-      {/* Non-Intrusive Bottom Voluntary Support Banner */}
-      <SupportBottomBanner
+      {/* Native Google AdMob Adaptive Bottom Banner (Android/iOS only) */}
+      <AdMobBottomBanner
         route={route}
         isBlockedByOverlay={drawerOpen || quickMenuOpen || showAuthModal || isPasswordRecovery}
+        onActiveHeightChange={handleAdMobHeightChange}
+      />
+
+      {/* Non-Intrusive Bottom Voluntary Support Banner (shown on Web/PWA or when AdMob isn't showing) */}
+      <SupportBottomBanner
+        route={route}
+        isBlockedByOverlay={
+          drawerOpen || quickMenuOpen || showAuthModal || isPasswordRecovery || adMobHeight > 0
+        }
         onVisibilityChange={handleSupportBannerVisibility}
       />
 

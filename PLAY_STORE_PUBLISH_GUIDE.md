@@ -44,7 +44,7 @@ Google Play requires every app update to be signed with the **same persistent up
    - **Privacy Policy URL:** `https://<YOUR_GITHUB_USERNAME>.github.io/<YOUR_REPO>/?view=privacy`
      *(Includes Google Sign-In disclosure, UGC moderation, and Account Deletion instructions.)*
    - **Data Safety:** Declare that **Name, Email address, and Photos/Videos** are collected (for Google Sign-In account & user-uploaded Reels), encrypted in transit, not sold, and users can request deletion.
-   - **Ads:** No, my app does not contain ads.
+   - **Ads:** Yes, my app contains ads (Google AdMob adaptive banner).
    - **App Access:** Explain that public Da'awah lectures/audios/videos/Adhkar are open without login, and Google Sign-In is optional for social features.
 4. **Testing & Release:**
    - Upload **`app-release.aab`** (note: new personal Play Console accounts require a 14-day **Closed testing** phase with 12 testers opted in before **Apply for production** unlocks; Organization accounts with a D-U-N-S number can publish directly to Production).

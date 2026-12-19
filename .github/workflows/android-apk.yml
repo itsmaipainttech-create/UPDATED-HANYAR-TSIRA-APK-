@@ -128,6 +128,19 @@ jobs:
             }
           }
 
+          const stringsPath = path.join("android", "app", "src", "main", "res", "values", "strings.xml");
+          const admobAppId = "ca-app-pub-5804579551711289~3987584069";
+          if (fs.existsSync(stringsPath)) {
+            let sXml = fs.readFileSync(stringsPath, "utf8");
+            if (!sXml.includes("name=\"admob_app_id\"")) {
+              sXml = sXml.replace(
+                "</resources>",
+                `    <string name="admob_app_id">${admobAppId}</string>\n</resources>`
+              );
+              fs.writeFileSync(stringsPath, sXml, "utf8");
+            }
+          }
+
           const manifestPath = path.join("android", "app", "src", "main", "AndroidManifest.xml");
           if (fs.existsSync(manifestPath)) {
             let xml = fs.readFileSync(manifestPath, "utf8");
@@ -136,6 +149,14 @@ jobs:
                 "<application",
                 '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n\n    <application'
               );
+            }
+            if (!xml.includes("com.google.android.gms.ads.APPLICATION_ID")) {
+              const adMeta = [
+                '        <meta-data',
+                '            android:name="com.google.android.gms.ads.APPLICATION_ID"',
+                '            android:value="@string/admob_app_id" />',
+              ].join("\n");
+              xml = xml.replace("</application>", `${adMeta}\n    </application>`);
             }
             if (!xml.includes("com.hanyartsira.app")) {
               const intentFilter = [

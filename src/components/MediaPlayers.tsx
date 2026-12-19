@@ -385,7 +385,7 @@ export function PersistentAudioPlayer({
     <>
       {/* Persistent Floating Mini Audio Player */}
       {!isFullPlayerOpen && (
-        <div className="ht-sheet-up fixed bottom-[calc(4.15rem+env(safe-area-inset-bottom))] lg:bottom-4 left-2.5 right-2.5 sm:left-3 sm:right-3 lg:left-auto lg:right-6 lg:w-[430px] z-30 rounded-2xl border border-[#BFDBFE] dark:border-[#333333] bg-[#FFFFFF] dark:bg-[#171717] text-[#0F172A] dark:text-[#FFFFFF] shadow-md overflow-hidden">
+        <div className="ht-sheet-up fixed bottom-[calc(4.15rem+env(safe-area-inset-bottom)+var(--ht-admob-height,0px))] lg:bottom-4 left-2.5 right-2.5 sm:left-3 sm:right-3 lg:left-auto lg:right-6 lg:w-[430px] z-30 rounded-2xl border border-[#BFDBFE] dark:border-[#333333] bg-[#FFFFFF] dark:bg-[#171717] text-[#0F172A] dark:text-[#FFFFFF] shadow-md overflow-hidden">
           <div className="h-1 w-full bg-[#DBEAFE] dark:bg-[#2A2A2A] overflow-hidden">
             <div
               className="h-full bg-[#2563EB] dark:bg-[#FFA500] transition-[width] duration-200"
