@@ -144,15 +144,16 @@ jobs:
           gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${versionCode}`);
           gradle = gradle.replace(/versionName\s+"[^"]*"/, `versionName "${versionName}"`);
 
-          const signingBlock = `
-    signingConfigs {
-        release {
-            storeFile file("upload-keystore.jks")
-            storePassword System.getenv("KEYSTORE_PASS")
-            keyAlias System.getenv("KEY_ALIAS")
-            keyPassword System.getenv("KEY_PASS")
-        }
-    }`;
+          const signingBlock = [
+            "    signingConfigs {",
+            "        release {",
+            "            storeFile file(\"upload-keystore.jks\")",
+            "            storePassword System.getenv(\"KEYSTORE_PASS\")",
+            "            keyAlias System.getenv(\"KEY_ALIAS\")",
+            "            keyPassword System.getenv(\"KEY_PASS\")",
+            "        }",
+            "    }",
+          ].join("\n");
           if (!gradle.includes("signingConfigs")) {
             gradle = gradle.replace("buildTypes {", `${signingBlock}\n    buildTypes {`);
           }
