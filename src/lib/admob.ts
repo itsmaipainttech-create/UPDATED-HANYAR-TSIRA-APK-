@@ -16,9 +16,8 @@ export const ADMOB_BANNER_AD_UNIT_ID =
 // Matches the height of the mobile bottom tab bar (`h-14` = 56dp)
 export const ADMOB_BOTTOM_MARGIN_DP = 56;
 
-// Temporarily set to true to verify AdMob rendering with Google Test Ads.
-// Set back to false before building the final Play Store release (.aab).
-export const ADMOB_TEST_MODE = true;
+// Keep false for production APK and Play Store release (.aab) so live ads are served.
+export const ADMOB_TEST_MODE = false;
 
 let initPromise: Promise<boolean> | null = null;
 let bannerCreated = false;
